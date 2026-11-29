@@ -164,6 +164,9 @@ public final class URIHelper {
 		if (isWindowsDrive(currentHref)) {
 			currentHref = "file:///" + currentHref;
 		}
+		if (WINDOWS) {
+			currentHref = withBaseDrive(baseURI, currentHref);
+		}
 		URI hrefURI = new URI(currentHref);
 		if ("jar".equals(scheme) && !hrefURI.isAbsolute()) {
 			URI uri = new URI(baseURI.getSchemeSpecificPart()).resolve(hrefURI);
@@ -195,6 +198,37 @@ public final class URIHelper {
 
 		uri = filter(uri);
 		return uri;
+	}
+
+	/**
+	 * A path-absolute reference ({@code /shared/x.css}) with the drive of a {@code file:} base on Windows put before it
+	 * ({@code /F:/shared/x.css}), as the URL Standard keeps a base's Windows drive letter (2026-11-29). The drive was
+	 * lost in the resolution, and the workaround above that puts a missing colon back took the first letter of the path
+	 * for one: a local page's {@code @import url('/shared/fonts/a.css')} went to {@code file:///s:hared/fonts/a.css}.
+	 *
+	 * @return the reference, the same instance when it is not path-absolute, already has a drive, or the base has none
+	 */
+	static String withBaseDrive(final URI baseURI, final String href) {
+		if (!href.startsWith("/") || href.startsWith("//") || !"file".equalsIgnoreCase(baseURI.getScheme())) {
+			return href;
+		}
+		if (href.length() >= 3 && href.charAt(2) == ':' && isAsciiLetter(href.charAt(1))) {
+			return href;
+		}
+		final String path = baseURI.getSchemeSpecificPart();
+		int start = 0;
+		while (start < path.length() && path.charAt(start) == '/') {
+			start++;
+		}
+		if (start == 0 || path.length() < start + 2 || path.charAt(start + 1) != ':'
+				|| !isAsciiLetter(path.charAt(start))) {
+			return href;
+		}
+		return "/" + path.substring(start, start + 2) + href;
+	}
+
+	private static boolean isAsciiLetter(final char c) {
+		return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
 	}
 
 	public static URI resolve(String encoding, String baseURI, String href) throws URISyntaxException {
