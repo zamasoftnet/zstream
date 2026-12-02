@@ -58,7 +58,12 @@ public class HTTPSource extends AbstractSource {
 
 	@Override
 	public synchronized InputStream getInputStream() throws IOException {
-		this.close();
+		// Only a connection whose stream was already taken is opened again (2026-12-03). Every call closed the
+		// connection first, so a source whose type or encoding was read before its body was requested twice,
+		// and the body came from another response than the type and the encoding did.
+		if (this.in != null) {
+			this.close();
+		}
 		this.tryConnect();
 		this.in = this.connection.getInputStream();
 		if (this.in == null) {
@@ -74,12 +79,19 @@ public class HTTPSource extends AbstractSource {
 	}
 
 	@Override
-	public Reader getReader() throws IOException {
+	public synchronized Reader getReader() throws IOException {
 		this.tryConnect();
 		if (this.encoding == null) {
 			throw new UnsupportedOperationException("Encoding not set");
 		}
-		return new InputStreamReader(this.getInputStream(), this.encoding);
+		// The stream first: a second reader of this source is another request, and the encoding is that
+		// response's (a null encoding was a NullPointerException)
+		final InputStream stream = this.getInputStream();
+		if (this.encoding == null) {
+			stream.close();
+			throw new IOException("The response no longer names its encoding: " + this.getURI());
+		}
+		return new InputStreamReader(stream, this.encoding);
 	}
 
 	@Override
