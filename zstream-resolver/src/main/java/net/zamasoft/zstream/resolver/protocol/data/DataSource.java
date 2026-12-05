@@ -17,7 +17,7 @@ import net.zamasoft.zstream.resolver.util.AbstractSource;
 import net.zamasoft.zstream.resolver.util.ValidSourceValidity;
 
 /**
- * A {@link Source} implementation that decodes inline content embedded in a
+ * A {@link net.zamasoft.zstream.resolver.Source} implementation that decodes inline content embedded in a
  * <a href="https://datatracker.ietf.org/doc/html/rfc2397">RFC 2397</a>
  * {@code data:} URI.
  *
@@ -245,11 +245,11 @@ public class DataSource extends AbstractSource {
 		return ValidSourceValidity.SHARED_INSTANCE;
 	}
 	/**
-	 * {@code application/x-www-form-urlencoded}系のデコードです
-	 * (2026-08-01にcommons-codecの{@code URLCodec.decodeUrl}を置換——
-	 * 同一意味論: {@code %XX}展開+{@code '+'}→空白。base64枝は呼び出し側が
-	 * {@code '+'}を{@code %2B}へ事前エスケープして空白化を防ぐ従来の
-	 * 挙動のまま)。不正なエスケープは{@link IOException}。
+	 * Decodes {@code application/x-www-form-urlencoded} style data
+	 * (2026-08-01, replacing commons-codec's {@code URLCodec.decodeUrl} with
+	 * the same semantics: {@code %XX} is expanded and {@code '+'} becomes a space. The base64 branch
+	 * keeps the former behavior: the caller escapes {@code '+'} to {@code %2B} beforehand so that it
+	 * does not become a space). A malformed escape is an {@link IOException}.
 	 */
 	private static byte[] decodeUrl(final byte[] bytes) throws IOException {
 		final java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(bytes.length);

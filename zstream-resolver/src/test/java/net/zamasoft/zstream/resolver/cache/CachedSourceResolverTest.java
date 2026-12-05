@@ -19,8 +19,9 @@ import net.zamasoft.zstream.resolver.Source;
 import net.zamasoft.zstream.resolver.protocol.stream.StreamSource;
 
 /**
- * 登録に失敗しても前の内容が残ることを固定します(2026-10-05)。それまでは、写す前に索引へ載せ、作る前に
- * 前のファイルを消していたので、失敗の後の {@code resolve} が途中までの内容や消えたファイルを返した。
+ * Pins that a failed registration keeps the previous content (2026-10-05). Until then the entry went into the index
+ * before the copy and the previous file was deleted before the new one was made, so {@code resolve} after a failure
+ * returned partial content or a deleted file.
  */
 public class CachedSourceResolverTest {
 	private static final URI URI_A = URI.create("http://example.com/a.css");

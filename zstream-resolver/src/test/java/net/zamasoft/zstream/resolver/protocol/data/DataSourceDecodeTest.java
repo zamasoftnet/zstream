@@ -13,9 +13,9 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 
 /**
- * {@code data:} URIのデコード意味論の固定です(2026-08-01、
- * commons-codec {@code URLCodec.decodeUrl}のローカル置換に伴う
- * 挙動保存の証明)。
+ * Pins the decoding semantics of {@code data:} URIs (2026-08-01: proves that
+ * replacing commons-codec's {@code URLCodec.decodeUrl} with a local implementation
+ * preserved the behavior).
  */
 public class DataSourceDecodeTest {
 
@@ -39,20 +39,20 @@ public class DataSourceDecodeTest {
 
 	@Test
 	public void testPlusBecomesSpaceInTextualData() throws Exception {
-		// URLCodecの意味論(www-form): 非base64データでは'+'は空白
+		// URLCodec semantics (www-form): in non-base64 data, '+' is a space
 		assertArrayEquals("a b".getBytes(StandardCharsets.US_ASCII), read("data:,a+b"));
 	}
 
 	@Test
 	public void testBase64Plain() throws Exception {
-		// "AB+/" のbase64はエスケープなし——'+'はbase64字母として保存される
+		// base64 of "AB+/" without escapes: '+' is kept as a base64 letter
 		assertArrayEquals(new byte[] { 0, 16, (byte) 0xBF }, read("data:application/octet-stream;base64,ABC/"));
 	}
 
 	@Test
 	public void testBase64WithPercentEscapes() throws Exception {
-		// %エスケープを含むbase64: '+'は%2Bへ事前エスケープされ空白化しない
-		// (従来のURLCodec時代からの挙動)
+		// base64 with % escapes: '+' is escaped to %2B beforehand and does not become a space
+		// (the behavior since the URLCodec days)
 		final byte[] viaEscaped = read("data:;base64,AB%2BF");
 		final byte[] viaPlain = read("data:;base64,AB+F");
 		assertArrayEquals(viaPlain, viaEscaped);
@@ -65,13 +65,14 @@ public class DataSourceDecodeTest {
 		assertEquals("text/plain", source.getMimeType());
 	}
 
-	// 不正な%エスケープはjava.net.URI自体が拒否するため、decodeUrlの
-	// ガードには正規のURI経由では到達しない(旧URLCodec時代も同様)。
-	// ガードは多層防御として残す
+	// java.net.URI itself rejects a malformed % escape, so a valid URI never reaches
+	// the guard in decodeUrl (the same as in the URLCodec days).
+	// The guard stays as defense in depth
 
 	/**
-	 * 解析に失敗した URI は、何度問い合わせても同じ IOException になる(2026-10-04。それまで 1 回目の失敗で
-	 * 解析済みの印だけが立ち、2 回目は NullPointerException になっていた)。不正な base64 も IOException にする。
+	 * A URI that failed to parse gives the same IOException however often it is asked (2026-10-04; until then the
+	 * first failure set only the parsed flag, and the second query threw NullPointerException). Malformed base64 is an
+	 * IOException too.
 	 */
 	@Test
 	public void testFailedParseFailsAgainTheSameWay() {

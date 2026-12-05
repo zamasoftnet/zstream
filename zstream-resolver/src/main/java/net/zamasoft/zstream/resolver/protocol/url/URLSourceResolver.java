@@ -14,7 +14,8 @@ import net.zamasoft.zstream.resolver.SourceResolver;
  *
  * <p>This resolver acts as a generic fallback and delegates connection
  * management to the JVM's built-in URL infrastructure ({@link java.net.URLConnection}).
- * It is typically used as the {@link CompositeSourceResolver#getDefaultSourceResolver()
+ * It is typically used as the
+ * {@link net.zamasoft.zstream.resolver.composite.CompositeSourceResolver#getDefaultSourceResolver()
  * default resolver} in a composite configuration.
  *
  * @author MIYABE Tatsuhiko
