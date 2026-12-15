@@ -158,7 +158,8 @@ public final class URIHelper {
 	public static URI resolve(final String encoding, final URI baseURI, String href) throws URISyntaxException {
 		final String scheme = baseURI.getScheme();
 		String currentHref = href;
-		if (("http".equals(scheme) || "https".equals(scheme)) && !currentHref.startsWith("file:")) {
+		if (("http".equals(scheme) || "https".equals(scheme) || isWebURL(currentHref))
+				&& !currentHref.startsWith("file:")) {
 			currentHref = filter(encoding, currentHref);
 		}
 		if (isWindowsDrive(currentHref)) {
@@ -167,6 +168,7 @@ public final class URIHelper {
 		if (WINDOWS) {
 			currentHref = withBaseDrive(baseURI, currentHref);
 		}
+		currentHref = escapeIllegal(currentHref, scheme);
 		URI hrefURI = new URI(currentHref);
 		if ("jar".equals(scheme) && !hrefURI.isAbsolute()) {
 			URI uri = new URI(baseURI.getSchemeSpecificPart()).resolve(hrefURI);
@@ -225,6 +227,90 @@ public final class URIHelper {
 			return href;
 		}
 		return "/" + path.substring(start, start + 2) + href;
+	}
+
+	/** Whether a reference is an absolute http: or https: URL. */
+	static boolean isWebURL(final String href) {
+		return href.regionMatches(true, 0, "http://", 0, 7) || href.regionMatches(true, 0, "https://", 0, 8);
+	}
+
+	/**
+	 * A reference with the ASCII characters {@link URI} refuses written as a browser takes them (2026-12-15): a space,
+	 * {@code " < > ^ ` { | }} and a {@code %} not followed by two hexadecimal digits are percent-encoded, {@code [}
+	 * and {@code ]} past the authority too, and a {@code \} is a {@code /} in a {@code file:} URL, as the URL Standard
+	 * reads it there. Non-ASCII characters are left as they are: {@link URI} takes them, and a {@code file:} path reads
+	 * them as UTF-8, as Chrome encodes them. The reference failed as a whole before: in a local page an image named
+	 * {@code a b.png} was not read, and a {@code <base href>} with a {@code |} in its path (a Joomla event page) lost
+	 * every style sheet of the page.
+	 *
+	 * @param href       the reference
+	 * @param baseScheme the scheme of the base URI, for a reference without one; may be null
+	 * @return the reference, the same instance when nothing changes
+	 */
+	static String escapeIllegal(final String href, final String baseScheme) {
+		final int colon = schemeEnd(href);
+		final String scheme = colon == -1 ? baseScheme : href.substring(0, colon);
+		final boolean file = "file".equalsIgnoreCase(scheme);
+		// The authority, where [ and ] enclose an IPv6 address
+		int authorityEnd = -1;
+		final int slashes = colon == -1 ? 0 : colon + 1;
+		if (href.startsWith("//", slashes)) {
+			authorityEnd = slashes + 2;
+			while (authorityEnd < href.length() && "/?#".indexOf(href.charAt(authorityEnd)) == -1) {
+				authorityEnd++;
+			}
+		}
+		StringBuilder buff = null;
+		for (int i = 0; i < href.length(); ++i) {
+			final char c = href.charAt(i);
+			final String replacement;
+			if (c == '\\' && file) {
+				replacement = "/";
+			} else if (c == '%') {
+				replacement = i + 2 < href.length() && isHex(href.charAt(i + 1)) && isHex(href.charAt(i + 2)) ? null
+						: "%25";
+			} else if ((c == '[' || c == ']') && i >= authorityEnd) {
+				replacement = c == '[' ? "%5B" : "%5D";
+			} else if (c == ' ' || c == '"' || c == '<' || c == '>' || c == '^' || c == '`' || c == '{' || c == '|'
+					|| c == '}' || c == '\\') {
+				replacement = "%" + HEX[c >> 4] + HEX[c & 0x0F];
+			} else {
+				replacement = null;
+			}
+			if (replacement != null && buff == null) {
+				buff = new StringBuilder(href.length() + 16);
+				buff.append(href, 0, i);
+			}
+			if (buff != null) {
+				if (replacement != null) {
+					buff.append(replacement);
+				} else {
+					buff.append(c);
+				}
+			}
+		}
+		return buff == null ? href : buff.toString();
+	}
+
+	/** The index of the colon that ends the scheme of a reference, or -1 when it has none. */
+	private static int schemeEnd(final String href) {
+		if (href.isEmpty() || !isAsciiLetter(href.charAt(0))) {
+			return -1;
+		}
+		for (int i = 1; i < href.length(); ++i) {
+			final char c = href.charAt(i);
+			if (c == ':') {
+				return i;
+			}
+			if (!isAsciiLetter(c) && !(c >= '0' && c <= '9') && c != '+' && c != '-' && c != '.') {
+				return -1;
+			}
+		}
+		return -1;
+	}
+
+	private static boolean isHex(final char c) {
+		return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f');
 	}
 
 	private static boolean isAsciiLetter(final char c) {

@@ -40,6 +40,10 @@ public class DataSource extends AbstractSource {
 	private String encoding = null;
 	private boolean parsed = false;
 
+	/** An escaped space, tab or line break (%20, %09, %0A, %0C, %0D). */
+	private static final java.util.regex.Pattern WHITE_ESCAPE = java.util.regex.Pattern
+			.compile("%(?:20|09|0[aAcCdD])");
+
 	/**
 	 * Constructs a {@code DataSource} for the given {@code data:} URI.
 	 *
@@ -66,8 +70,15 @@ public class DataSource extends AbstractSource {
 		String mimeType = null;
 		String encoding = null;
 		boolean base64 = false;
-		for (StringTokenizer st = new StringTokenizer(spec.substring(0, comma), ";"); st.hasMoreElements();) {
-			final String token = st.nextToken();
+		// White space around the media type and its parameters is not part of them, as in a browser (2026-12-15,
+		// real-site round 64, peakaccount.com: "data: image/svg+xml, <svg ...>" in a style sheet arrived as
+		// "data:%20image/svg+xml,..." and was read as an unknown type). It may come escaped.
+		final String header = WHITE_ESCAPE.matcher(spec.substring(0, comma)).replaceAll(" ");
+		for (StringTokenizer st = new StringTokenizer(header, ";"); st.hasMoreElements();) {
+			final String token = st.nextToken().trim();
+			if (token.isEmpty()) {
+				continue;
+			}
 			if (mimeType == null) {
 				if (token.indexOf('/') != -1) {
 					mimeType = token;
@@ -78,8 +89,8 @@ public class DataSource extends AbstractSource {
 			}
 			final int equal = token.indexOf('=');
 			if (equal != -1) {
-				if (token.substring(0, equal).equalsIgnoreCase("charset")) {
-					encoding = token.substring(equal + 1);
+				if (token.substring(0, equal).trim().equalsIgnoreCase("charset")) {
+					encoding = token.substring(equal + 1).trim();
 				}
 			} else if (token.equalsIgnoreCase("base64")) {
 				base64 = true;

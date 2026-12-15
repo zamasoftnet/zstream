@@ -46,14 +46,21 @@ public class FileSource extends AbstractSource {
 
 	/**
 	 * Constructs a {@code FileSource} from a {@code file:} URI by decoding the
-	 * path component.
+	 * path component. A query is not part of the file name, as browsers read a
+	 * {@code file:} URL (2026-12-15: a local page's {@code style.css?v=3} was
+	 * not read), and the path is decoded once (it was decoded twice, so a file
+	 * named {@code a%20b.png} was looked for as {@code a b.png}).
 	 *
 	 * @param uri a {@code file:} scheme URI; must not be {@code null}.
 	 * @throws IOException if the URI path cannot be decoded.
 	 */
 	public FileSource(final URI uri) throws IOException {
 		super(uri);
-		String path = uri.getSchemeSpecificPart();
+		String path = uri.getRawSchemeSpecificPart();
+		final int query = path.indexOf('?');
+		if (query != -1) {
+			path = path.substring(0, query);
+		}
 		path = URIHelper.decode(path);
 		this.file = new File(path);
 		this.mimeType = null;

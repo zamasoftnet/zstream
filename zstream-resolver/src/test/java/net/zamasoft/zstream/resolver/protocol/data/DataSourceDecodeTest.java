@@ -83,4 +83,16 @@ public class DataSourceDecodeTest {
 			assertThrows(IOException.class, source::getMimeType, uri);
 		}
 	}
+
+	@Test
+	public void testWhiteSpaceAroundTheMediaType() throws Exception {
+		// "data: image/svg+xml, <svg>" from a style sheet, its spaces escaped on the way (2026-12-15, peakaccount.com)
+		for (final String uri : new String[] { "data:%20image/svg+xml,%3Csvg/%3E", "data:%20image/svg+xml%20;%20charset=utf-8%20,x",
+				"data:image/svg+xml;%20base64%20,PHN2Zy8+" }) {
+			final DataSource source = new DataSource(URI.create(uri));
+			assertEquals("image/svg+xml", source.getMimeType(), uri);
+		}
+		assertEquals("utf-8", new DataSource(URI.create("data:%20image/svg+xml%20;%20charset=utf-8%20,x")).getEncoding());
+		assertArrayEquals("<svg/>".getBytes(StandardCharsets.US_ASCII), read("data:image/svg+xml;%20base64%20,PHN2Zy8+"));
+	}
 }
